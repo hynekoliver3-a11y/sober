@@ -1,4 +1,4 @@
-const CACHE = 'sober-v1';
+const CACHE = 'sober-v2';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'quotes.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

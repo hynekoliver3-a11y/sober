@@ -11,7 +11,7 @@ A private, offline sobriety tracker. Plain HTML/CSS/JS, no build step, no accoun
 - **Urges** – "I'm having an urge" SOS screen (box breathing, your reasons, note to self), urge log with intensity, triggers, outcome; stats by time of day and top triggers.
 - **Slips** – log a relapse with triggers and notes; history is kept, deleting the latest slip restores the streak.
 - **Why** – your reasons, a note to self for hard moments, daily motivational quote, add your own quotes.
-- Multiple trackers, currency picker, JSON export/import, installable PWA that works offline.
+- Multiple trackers, every world currency (auto-detected from your phone region, correct decimals per currency), light/dark mode, JSON export/import, installable PWA that works offline.
 
 ## Run
 ```

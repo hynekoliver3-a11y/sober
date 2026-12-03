@@ -60,11 +60,35 @@ function shortDuration(ms) {
 
 /* ---------- state ---------- */
 const KEY = 'sober.v1';
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'CZK', 'PLN', 'CAD', 'AUD', 'NZD', 'CHF', 'SEK', 'NOK', 'DKK', 'HUF', 'JPY', 'INR', 'BRL', 'MXN', 'ZAR'];
-const PRESETS = [
-  ['Alcohol', '🍷'], ['Smoking', '🚬'], ['Vaping', '💨'], ['Cannabis', '🌿'], ['Gambling', '🎰'],
-  ['Porn', '🔒'], ['Sugar', '🍬'], ['Caffeine', '☕'], ['Social media', '📱'], ['Other', '⭐']
-];
+const COMMON_CURRENCIES = ['USD', 'EUR', 'GBP', 'CZK', 'PLN', 'CHF', 'CAD', 'AUD', 'JPY', 'INR'];
+const FALLBACK_CURRENCIES = ['AED', 'ARS', 'AUD', 'BGN', 'BRL', 'CAD', 'CHF', 'CLP', 'CNY', 'COP', 'CZK', 'DKK', 'EGP', 'EUR', 'GBP', 'HKD', 'HUF', 'IDR', 'ILS', 'INR', 'ISK', 'JPY', 'KES', 'KRW', 'MAD', 'MXN', 'MYR', 'NGN', 'NOK', 'NZD', 'PEN', 'PHP', 'PKR', 'PLN', 'RON', 'RSD', 'SAR', 'SEK', 'SGD', 'THB', 'TRY', 'TWD', 'UAH', 'USD', 'VND', 'ZAR'];
+// Legacy/fund codes that Intl lists but nobody spends
+const SKIP_CURRENCIES = new Set(['ADP', 'AFA', 'ALK', 'AOK', 'AON', 'AOR', 'ARA', 'ARL', 'ARM', 'ARP', 'ATS', 'AZM', 'BAD', 'BAN', 'BEC', 'BEF', 'BEL', 'BGL', 'BGM', 'BGO', 'BOL', 'BOP', 'BOV', 'BRB', 'BRC', 'BRE', 'BRN', 'BRR', 'BRZ', 'BUK', 'BYB', 'BYR', 'CHE', 'CHW', 'CLE', 'CLF', 'CNH', 'CNX', 'COU', 'CSD', 'CSK', 'CUC', 'CYP', 'DDM', 'DEM', 'ECS', 'ECV', 'EEK', 'ESA', 'ESB', 'ESP', 'FIM', 'FRF', 'GEK', 'GHC', 'GNS', 'GQE', 'GRD', 'GWE', 'GWP', 'HRD', 'HRK', 'IEP', 'ILP', 'ILR', 'ISJ', 'ITL', 'KRH', 'KRO', 'LTL', 'LTT', 'LUC', 'LUF', 'LUL', 'LVL', 'LVR', 'MAF', 'MCF', 'MDC', 'MGF', 'MKN', 'MLF', 'MRO', 'MTL', 'MTP', 'MVP', 'MXP', 'MXV', 'MZE', 'MZM', 'NIC', 'NLG', 'PEI', 'PES', 'PLZ', 'PTE', 'RHD', 'ROL', 'RUR', 'SDD', 'SDP', 'SIT', 'SKK', 'SLL', 'SRG', 'STD', 'SUR', 'TJR', 'TMM', 'TPE', 'TRL', 'UAK', 'UGS', 'USN', 'USS', 'UYI', 'UYP', 'UYW', 'VEB', 'VEF', 'VED', 'VNN', 'XAG', 'XAU', 'XBA', 'XBB', 'XBC', 'XBD', 'XDR', 'XEU', 'XFO', 'XFU', 'XPD', 'XPT', 'XRE', 'XSU', 'XTS', 'XUA', 'XXX', 'YDD', 'YUD', 'YUM', 'YUN', 'YUR', 'ZAL', 'ZMK', 'ZRN', 'ZRZ', 'ZWD', 'ZWL', 'ZWR']);
+const REGION_CURRENCY = { US: 'USD', GB: 'GBP', CZ: 'CZK', SK: 'EUR', DE: 'EUR', AT: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', BE: 'EUR', IE: 'EUR', PT: 'EUR', FI: 'EUR', GR: 'EUR', PL: 'PLN', HU: 'HUF', CH: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK', CA: 'CAD', AU: 'AUD', NZ: 'NZD', JP: 'JPY', IN: 'INR', BR: 'BRL', MX: 'MXN', ZA: 'ZAR', RO: 'RON', UA: 'UAH', TR: 'TRY', IL: 'ILS', SG: 'SGD', HK: 'HKD', KR: 'KRW', CN: 'CNY', AE: 'AED', PH: 'PHP' };
+
+function currencyName(code) {
+  try { return new Intl.DisplayNames([navigator.language || 'en'], { type: 'currency' }).of(code); } catch (e) { return code; }
+}
+function allCurrencies() {
+  let list = FALLBACK_CURRENCIES;
+  try { if (Intl.supportedValuesOf) list = Intl.supportedValuesOf('currency').filter(c => !SKIP_CURRENCIES.has(c)); } catch (e) { /* keep fallback */ }
+  return list.map(c => [c, currencyName(c)]).sort((a, b) => a[1].localeCompare(b[1]));
+}
+function guessCurrency() {
+  for (const l of navigator.languages || [navigator.language || '']) {
+    const region = (l.split('-')[1] || '').toUpperCase();
+    if (REGION_CURRENCY[region]) return REGION_CURRENCY[region];
+  }
+  return 'USD';
+}
+function currencyOptions(selected) {
+  const opt = ([c, n]) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${esc(n)} (${c})</option>`;
+  const all = allCurrencies();
+  if (!all.some(([c]) => c === selected)) all.push([selected, currencyName(selected)]);
+  return `<optgroup label="Common">${COMMON_CURRENCIES.map(c => opt([c, currencyName(c)])).join('')}</optgroup>
+    <optgroup label="All currencies">${all.map(opt).join('')}</optgroup>`;
+}
+const PRESETS = ['Alcohol', 'Smoking', 'Vaping', 'Cannabis', 'Gambling', 'Porn', 'Sugar', 'Caffeine', 'Social media', 'Other'];
 const TRIGGERS = ['Stress', 'Boredom', 'Loneliness', 'Anxiety', 'Anger', 'Sadness', 'Tired', 'Social', 'Celebration', 'Habit / time of day', 'Saw it / smelled it', 'Pain', 'Other'];
 
 const MILESTONES = [
@@ -83,7 +107,7 @@ const MILESTONES = [
 const milestoneAt = (start, m) => m.mo ? addMonths(start, m.mo) : start + m.ms;
 
 function blank() {
-  return { version: 1, activeId: null, currency: 'USD', trackers: [], customQuotes: [] };
+  return { version: 1, activeId: null, currency: guessCurrency(), trackers: [], customQuotes: [] };
 }
 function migrate(s) {
   s.customQuotes ||= [];
@@ -106,10 +130,11 @@ let S = load();
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 const T = () => S.trackers.find(t => t.id === S.activeId) || S.trackers[0];
 
-function money(v, dec = 2) {
-  try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: S.currency, minimumFractionDigits: dec, maximumFractionDigits: dec }).format(v);
-  } catch (e) { return nf(v, dec); }
+// dec omitted = the currency's own minor units (2 for EUR, 0 for JPY, 3 for KWD)
+function money(v, dec) {
+  const o = { style: 'currency', currency: S.currency };
+  if (dec != null) { o.minimumFractionDigits = dec; o.maximumFractionDigits = dec; }
+  try { return new Intl.NumberFormat(undefined, o).format(v); } catch (e) { return `${nf(v, dec ?? 2)} ${S.currency}`; }
 }
 
 /* ---------- derived stats ---------- */
@@ -182,7 +207,7 @@ function render() {
   if (!t) { $('#tabbar').hidden = true; $('.topbar').hidden = true; renderOnboarding(); return; }
   $('#tabbar').hidden = false; $('.topbar').hidden = false;
   S.activeId = t.id;
-  $('#trackerSwitch').innerHTML = `<span class="emoji">${esc(t.emoji)}</span> ${esc(t.name)}${S.trackers.length > 1 ? ' <span class="caret">▾</span>' : ''}`;
+  $('#trackerSwitch').innerHTML = `<span class="dot"></span>${esc(t.name)}${S.trackers.length > 1 ? ' <svg class="caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>' : ''}`;
   $$('#tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   const v = $('#view');
   v.innerHTML = { home: viewHome, progress: viewProgress, money: viewMoney, log: viewLog, why: viewWhy }[tab](t);
@@ -193,57 +218,57 @@ function render() {
 /* Home */
 function viewHome(t) {
   const st = stats(t);
-  const next = st.nextAt ? MILESTONES[st.nextIdx].label : 'All milestones reached';
+  const next = st.nextAt ? MILESTONES[st.nextIdx].label : null;
   const reason = t.reasons.length ? t.reasons[Math.floor(Date.now() / DAY) % t.reasons.length].text : null;
   return `
   <section class="hero">
     <div class="ring-wrap">
-      ${ring(st.pct)}
+      ${ring(st.pct, 232, 8)}
       <div class="ring-center">
         <div class="big" data-live="bigNum"></div>
         <div class="big-label" data-live="bigUnit"></div>
       </div>
     </div>
     <div class="clock" aria-label="Time since quit">
-      <div><b data-live="y"></b><span>yrs</span></div>
-      <div><b data-live="mo"></b><span>mos</span></div>
-      <div><b data-live="d"></b><span>days</span></div>
-      <div><b data-live="h"></b><span>hrs</span></div>
-      <div><b data-live="m"></b><span>min</span></div>
-      <div><b data-live="s"></b><span>sec</span></div>
+      <div><b data-live="y"></b><span>Years</span></div>
+      <div><b data-live="mo"></b><span>Months</span></div>
+      <div><b data-live="d"></b><span>Days</span></div>
+      <div><b data-live="h"></b><span>Hours</span></div>
+      <div><b data-live="m"></b><span>Min</span></div>
+      <div><b data-live="s"></b><span>Sec</span></div>
     </div>
-    <p class="muted center">Next: <b>${esc(next)}</b>${st.nextAt ? ` · <span data-live="nextIn"></span>` : ''}</p>
+    <p class="next">${next ? `Next milestone: <b>${esc(next)}</b> <span class="muted" data-live="nextIn"></span>` : 'Every milestone reached'}</p>
   </section>
+
+  <div class="actions">
+    <button class="btn" data-act="sos">I'm having an urge</button>
+    <button class="btn btn-ghost" data-act="relapse">Log a slip</button>
+  </div>
 
   <div class="grid2">
     <div class="card stat">
       <div class="stat-label">Money saved</div>
-      <div class="stat-val accent" data-live="saved"></div>
-      <div class="stat-sub">${t.costPerDay ? money(t.costPerDay) + ' / day' : '<a href="#" data-act="editTracker">Set daily cost</a>'}</div>
+      <div class="stat-val" data-live="saved"></div>
+      <div class="stat-sub">${t.costPerDay ? money(t.costPerDay) + ' per day' : '<a href="#" data-act="editTracker">Set daily cost</a>'}</div>
     </div>
     <div class="card stat">
       <div class="stat-label">${t.hoursPerDay ? 'Time reclaimed' : 'Longest streak'}</div>
       <div class="stat-val" data-live="${t.hoursPerDay ? 'hoursBack' : 'longest'}"></div>
-      <div class="stat-sub">${t.hoursPerDay ? nf(t.hoursPerDay, 1) + ' h / day' : esc(t.relapses.length ? plural(t.relapses.length, 'reset') : 'no resets')}</div>
+      <div class="stat-sub">${t.hoursPerDay ? nf(t.hoursPerDay, 1) + ' h per day' : esc(t.relapses.length ? plural(t.relapses.length, 'reset') : 'No resets')}</div>
     </div>
   </div>
 
-  <div class="actions">
-    <button class="btn btn-sos" data-act="sos">I'm having an urge</button>
-    <button class="btn btn-ghost" data-act="relapse">I slipped</button>
-  </div>
+  <section class="card">
+    <div class="card-head"><span class="kicker">Why I'm doing this</span><button class="link" data-act="goWhy">${reason ? 'View all' : 'Add'}</button></div>
+    ${reason ? `<p class="reason-big">${esc(reason)}</p>` : `<p class="muted">Write down why you quit. It shows here every day and when an urge hits.</p>`}
+  </section>
 
   <section class="card quote">
-    <div class="card-head"><span class="kicker">Today's thought</span><button class="link" data-act="newQuote">Another</button></div>
+    <div class="card-head"><span class="kicker">Daily thought</span><button class="link" data-act="newQuote">Next</button></div>
     <blockquote id="homeQuote">${esc(currentQuote || quoteOfDay())}</blockquote>
   </section>
 
-  <section class="card">
-    <div class="card-head"><span class="kicker">Why I'm doing this</span><button class="link" data-act="goWhy">${reason ? 'All reasons' : 'Add'}</button></div>
-    ${reason ? `<p class="reason-big">${esc(reason)}</p>` : `<p class="muted">Write down why you quit. You'll see it here every day, and when urges hit.</p>`}
-  </section>
-
-  <p class="muted center small">Quit on ${fmtDateTime(t.start)} (${fmtWeekday(t.start)})</p>`;
+  <p class="muted center small">Started ${fmtWeekday(t.start)}, ${fmtDateTime(t.start)}</p>`;
 }
 
 /* Progress: time views, streaks, calendar, milestones */
@@ -470,14 +495,12 @@ function trackerForm(t, isNew) {
   return `
   <form id="trackerForm" class="form">
     <label>What are you quitting?</label>
-    <div class="presets">${PRESETS.map(([n, e]) => `<button type="button" class="preset ${t?.name === n ? 'on' : ''}" data-name="${n}" data-emoji="${e}">${e} ${n}</button>`).join('')}</div>
-    <div class="row">
-      <input name="emoji" value="${esc(t?.emoji || '⭐')}" maxlength="4" class="emoji-in" aria-label="Emoji">
-      <input name="name" value="${esc(t?.name || '')}" placeholder="Name" required maxlength="40">
-    </div>
+    <div class="presets">${PRESETS.map(n => `<button type="button" class="preset ${t?.name === n ? 'on' : ''}" data-name="${n}">${n}</button>`).join('')}</div>
+    <input name="name" value="${esc(t?.name || '')}" placeholder="Name" required maxlength="40">
     <label>When did you quit?</label>
     <input name="start" type="datetime-local" value="${toLocalInput(t?.start ?? Date.now())}" max="${toLocalInput(Date.now())}" required>
-    <label>How much did you spend on it?</label>
+    ${!S.trackers.length ? `<label>Currency</label><select name="currency">${currencyOptions(S.currency)}</select>` : ''}
+    <label>How much did you spend on it? <span class="muted" id="curLbl">(${esc(S.currency)})</span></label>
     <div class="row">
       <input name="cost" type="number" inputmode="decimal" min="0" step="any" value="${cost === 0 ? '' : cost}" placeholder="0">
       <select name="period"><option value="1">per day</option><option value="7">per week</option><option value="30.44">per month</option></select>
@@ -494,15 +517,16 @@ function bindTrackerForm(root, t, isNew, after) {
   $$('.preset', f).forEach(b => b.onclick = () => {
     $$('.preset', f).forEach(x => x.classList.remove('on')); b.classList.add('on');
     f.name.value = b.dataset.name === 'Other' ? '' : b.dataset.name;
-    f.emoji.value = b.dataset.emoji;
     if (b.dataset.name === 'Other') f.name.focus();
   });
+  if (f.currency) f.currency.onchange = () => { $('#curLbl').textContent = `(${f.currency.value})`; };
   f.onsubmit = e => {
     e.preventDefault();
     const start = fromLocalInput(f.start.value);
     if (!start || start > Date.now() + MIN) { toast('Quit date can\'t be in the future.'); return; }
     const costPerDay = (+f.cost.value || 0) / +f.period.value;
-    const data = { name: f.name.value.trim(), emoji: f.emoji.value.trim() || '⭐', start, costPerDay, hoursPerDay: Math.min(24, +f.hours.value || 0) };
+    if (f.currency) S.currency = f.currency.value;
+    const data = { name: f.name.value.trim(), start, costPerDay, hoursPerDay: Math.min(24, +f.hours.value || 0) };
     if (isNew) {
       const nt = migrate({ trackers: [{ id: uid(), createdAt: Date.now(), ...data, originStart: start }] }).trackers[0];
       if (f.reason.value.trim()) nt.reasons.push({ id: uid(), text: f.reason.value.trim() });
@@ -530,7 +554,7 @@ function renderOnboarding() {
   bindTrackerForm($('#view'), null, true);
   $('#importOnboard').onclick = importData;
 }
-const logoSvg = s => `<svg width="${s}" height="${s}" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="#5eead4" stroke-width="5" stroke-dasharray="150 40" stroke-linecap="round" transform="rotate(-100 32 32)"/><circle cx="32" cy="32" r="6" fill="#5eead4"/></svg>`;
+const logoSvg = s => `<svg width="${s}" height="${s}" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="150 40" stroke-linecap="round" transform="rotate(-100 32 32)"/><circle cx="32" cy="32" r="6" fill="currentColor"/></svg>`;
 
 /* ---------- live ticking ---------- */
 const LIVE = {
@@ -573,11 +597,11 @@ function checkMilestone(t) {
     t.seenMilestone = idx; save();
     const m = MILESTONES[idx];
     openModal(`<div class="celebrate">
-      <div class="burst">🎉</div>
-      <h2>${esc(m.label)} ${esc(t.name.toLowerCase())}-free</h2>
+      <div class="burst"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div><div class="kicker">Milestone reached</div>
+      <h2>${esc(m.label)} without ${esc(t.name.toLowerCase())}</h2>
       <p>${esc(randomQuote())}</p>
       ${t.costPerDay ? `<p class="muted">You've kept <b>${money(st.saved)}</b> so far.</p>` : ''}
-      <button class="btn btn-block" data-close>Keep going</button></div>`);
+      <button class="btn btn-block" data-close>Continue</button></div>`);
   }
 }
 
@@ -636,7 +660,7 @@ function openUrgeForm(prefillResisted = true) {
       save();
       if (!resisted && at >= t.start) { openRelapseForm({ at, triggers, note: f.note.value.trim() }); return; }
       closeModal(); render();
-      toast(resisted ? 'Logged. That\'s a win — every one makes the next easier.' : 'Logged.');
+      toast(resisted ? 'Urge logged as resisted.' : 'Urge logged.');
     };
   });
 }
@@ -664,7 +688,7 @@ function openRelapseForm(pre = {}) {
       t.relapses.push({ id: uid(), at, prevStart: t.start, streakMs: at - t.start, triggers: picked(f), note: f.note.value.trim() });
       t.start = at; t.seenMilestone = stats(t).achieved - 1;
       save(); closeModal(); render();
-      toast('Count reset. You\'re still here, and that matters. Day one starts now.');
+      toast('Slip logged. Your counter has been reset.');
     };
   });
 }
@@ -674,13 +698,14 @@ function openSettings() {
   openModal(`<div class="settings">
     <h2>Trackers</h2>
     <ul class="tlist">${S.trackers.map(t => `<li class="${t.id === S.activeId ? 'on' : ''}">
-      <button class="tpick" data-act="pickTracker" data-id="${t.id}"><span class="emoji">${esc(t.emoji)}</span> ${esc(t.name)} <span class="muted small">${shortDuration(Date.now() - t.start)}</span></button>
+      <button class="tpick" data-act="pickTracker" data-id="${t.id}">${esc(t.name)} <span class="muted small">${shortDuration(Date.now() - t.start)}</span></button>
       <button class="link" data-act="editTracker" data-id="${t.id}">Edit</button>
     </li>`).join('')}</ul>
     <button class="btn btn-block btn-ghost" data-act="addTracker">+ Track something else</button>
 
     <h2>Currency</h2>
-    <select id="currencySel">${CURRENCIES.map(c => `<option ${c === S.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <select id="currencySel">${currencyOptions(S.currency)}</select>
+    <p class="muted small">Changes the symbol and format only. Amounts you entered are not converted.</p>
 
     <h2>Your data</h2>
     <p class="muted small">Stored only in this browser. Back it up before clearing browser data or switching phones.</p>
@@ -783,7 +808,7 @@ document.addEventListener('submit', e => {
     t.reasons.push({ id: uid(), text: f.text.value.trim() }); save(); render();
   } else if (f.id === 'quoteForm') {
     e.preventDefault();
-    S.customQuotes.push(f.text.value.trim()); save(); render(); toast('Quote added to the rotation.');
+    S.customQuotes.push(f.text.value.trim()); save(); render(); toast('Quote added.');
   }
 });
 
